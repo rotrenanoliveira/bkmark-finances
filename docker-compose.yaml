@@ -1,0 +1,12 @@
+services:
+  postgres:
+    container_name: bkmark-finances-postgres
+    image: postgres:18
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: finances
+      POSTGRES_PASSWORD: BKMARK28
+      POSTGRES_DB: bkmark_finances
+    volumes:
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
