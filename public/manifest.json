@@ -1,0 +1,57 @@
+{
+  "id": "/",
+  "name": "bkmark:finances — Personal finance",
+  "short_name": "bkmark:finances",
+  "description": "A clearer view of your money. Track spending, income, cards, and monthly habits in one calm workspace.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07060d",
+  "theme_color": "#09b96d",
+  "lang": "en",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "768x768",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "768x768",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.png",
+      "sizes": "2048x2048",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Transactions",
+      "short_name": "Transactions",
+      "description": "View and manage your income and expenses",
+      "url": "/transactions",
+      "icons": [{ "src": "/icon-192.png", "sizes": "768x768", "type": "image/png" }]
+    },
+    {
+      "name": "Cards",
+      "short_name": "Cards",
+      "description": "Track credit cards and upcoming bills",
+      "url": "/cards",
+      "icons": [{ "src": "/icon-192.png", "sizes": "768x768", "type": "image/png" }]
+    },
+    {
+      "name": "Vaults",
+      "short_name": "Vaults",
+      "description": "Monitor your savings goals and vaults",
+      "url": "/vaults",
+      "icons": [{ "src": "/icon-192.png", "sizes": "768x768", "type": "image/png" }]
+    }
+  ]
+}
