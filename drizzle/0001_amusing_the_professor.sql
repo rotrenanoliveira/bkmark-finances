@@ -1,0 +1,2 @@
+ALTER TABLE "transactions" ADD COLUMN "period_key" text GENERATED ALWAYS AS ((ARRAY['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'])[EXTRACT(MONTH FROM date)::int] || '_' || EXTRACT(YEAR FROM date)::int::text) STORED NOT NULL;--> statement-breakpoint
+CREATE INDEX "transactions_user_period_idx" ON "transactions" USING btree ("user_id","period_key");

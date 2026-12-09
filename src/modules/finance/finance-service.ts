@@ -1,0 +1,61 @@
+import 'server-only'
+
+import {
+  getActiveVaultCount,
+  getCardBillSeries,
+  getCardById,
+  getCardDateBounds,
+  getCards,
+  getCategories,
+  getCategoryReport,
+  getExpensesByCategory,
+  getFinanceData,
+  getMonthlySeries,
+  getMonthlySummary,
+  getSpendingByPaymentMethod,
+  getTotalInVaults,
+  getTransactionCount,
+  getTransactionDateBounds,
+  getTransactions,
+  getUpcomingCardBills,
+  getVaultBalanceHistory,
+  getVaultById,
+  getVaults,
+  getVaultTransactions,
+} from '@/lib/data'
+import type {
+  CardBillSeriesPoint,
+  CategoryReportItem,
+  FinanceData,
+  TransactionDateBounds,
+  TransactionFilters,
+  VaultTransactionFilters,
+} from '@/modules/finance/types'
+
+/** Thin service facade — keeps Server Actions / RSC pages off repositories. */
+export const financeService = {
+  getDashboard: (month?: string): Promise<FinanceData> => getFinanceData(month),
+  countTransactions: () => getTransactionCount(),
+  transactionDateBounds: (): Promise<TransactionDateBounds> => getTransactionDateBounds(),
+  listTransactions: (filters?: TransactionFilters) => getTransactions(filters),
+  listCategories: () => getCategories(),
+  listCards: () => getCards(),
+  getCard: (id: string) => getCardById(id),
+  cardDateBounds: (cardId: string): Promise<TransactionDateBounds> => getCardDateBounds(cardId),
+  cardBillSeries: (
+    cardId: string,
+    options?: { categoryIds?: string[]; search?: string; endBillMonth?: string; count?: number },
+  ): Promise<CardBillSeriesPoint[]> => getCardBillSeries(cardId, options),
+  upcomingCardBills: () => getUpcomingCardBills(),
+  monthlySummary: (monthOrFilters: string | TransactionFilters) => getMonthlySummary(monthOrFilters),
+  monthlySeries: () => getMonthlySeries(),
+  expensesByCategory: (monthOrFilters?: string | TransactionFilters) => getExpensesByCategory(monthOrFilters),
+  categoryReport: (filters?: TransactionFilters): Promise<CategoryReportItem[]> => getCategoryReport(filters),
+  spendingByPaymentMethod: (monthOrFilters?: string | TransactionFilters) => getSpendingByPaymentMethod(monthOrFilters),
+  listVaults: (includeArchived?: boolean) => getVaults(includeArchived),
+  getVault: (id: string) => getVaultById(id),
+  listVaultTransactions: (vaultId: string, filters?: VaultTransactionFilters) => getVaultTransactions(vaultId, filters),
+  vaultBalanceHistory: (vaultId: string) => getVaultBalanceHistory(vaultId),
+  totalInVaults: () => getTotalInVaults(),
+  activeVaultCount: () => getActiveVaultCount(),
+}
