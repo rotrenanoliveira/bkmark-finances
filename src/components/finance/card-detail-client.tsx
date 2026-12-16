@@ -169,9 +169,12 @@ export function CardDetailClient({
     ? `${formatDate(billWindow.startDate)} – ${formatDate(billWindow.endDate)}`
     : 'All bills'
 
-  const expenseChange = activePreviousSummary
-    ? computePercentChange(activeSummary.expenses, activePreviousSummary.expenses)
+  const billTotal = activeSummary.expenses - activeSummary.income
+  const previousBillTotal = activePreviousSummary
+    ? activePreviousSummary.expenses - activePreviousSummary.income
     : null
+  const expenseChange =
+    previousBillTotal !== null ? computePercentChange(billTotal, previousBillTotal) : null
 
   const { averageBill, activeBillsCount } = useMemo(() => {
     const nonZero = activeBillSeries.filter((point) => point.total > 0)
@@ -180,7 +183,7 @@ export function CardDetailClient({
     return { averageBill: sum / nonZero.length, activeBillsCount: nonZero.length }
   }, [activeBillSeries])
 
-  const averageTicket = activeTotal > 0 ? activeSummary.expenses / activeTotal : 0
+  const averageTicket = activeTotal > 0 ? billTotal / activeTotal : 0
 
   const billOptions = useMemo<ComboboxOption[]>(
     () => [
@@ -370,7 +373,7 @@ export function CardDetailClient({
         <SummaryCard
           currency={currency}
           label={activeBill === 'all' ? 'Total spent' : 'Bill total'}
-          value={activeSummary.expenses}
+          value={billTotal}
           icon={<ArrowUpRight size={17} />}
           tone="expense"
           period={periodSubtitle}
