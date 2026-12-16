@@ -11,6 +11,21 @@ const CARD_COLORS = ['card-plum', 'card-green'] as const
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const ISO_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 
+/** Net bill total: expenses add, income (refunds/credits) subtract. */
+const cardBillTotalExpr = sql<number>`
+  coalesce(sum(case
+    when ${transactions.type} = 'expense' then ${transactions.valueCents}
+    when ${transactions.type} = 'income' then -${transactions.valueCents}
+    else 0
+  end), 0)::int
+`
+
+function signedBillCents(type: string, valueCents: number): number {
+  if (type === 'expense') return valueCents
+  if (type === 'income') return -valueCents
+  return 0
+}
+
 function lastFourFromId(id: string): string {
   return id.replace(/-/g, '').slice(-4).toUpperCase()
 }
@@ -111,10 +126,10 @@ export async function getCards(): Promise<CardListItem[]> {
   const totals = await db
     .select({
       cardId: transactions.cardId,
-      total: sql<number>`coalesce(sum(${transactions.valueCents}), 0)::int`,
+      total: cardBillTotalExpr,
     })
     .from(transactions)
-    .where(and(eq(transactions.userId, user.id), eq(transactions.type, 'expense')))
+    .where(eq(transactions.userId, user.id))
     .groupBy(transactions.cardId)
 
   const totalByCard = new Map(
@@ -146,14 +161,13 @@ export async function getUpcomingCardBills(): Promise<CardListItem[]> {
 
     const [agg] = await db
       .select({
-        total: sql<number>`coalesce(sum(${transactions.valueCents}), 0)::int`,
+        total: cardBillTotalExpr,
       })
       .from(transactions)
       .where(
         and(
           eq(transactions.userId, user.id),
           eq(transactions.cardId, card.id),
-          eq(transactions.type, 'expense'),
           sql`${transactions.date} >= ${start}`,
           sql`${transactions.date} <= ${end}`,
         ),
@@ -188,14 +202,13 @@ export async function getCardById(id: string): Promise<CardListItem | null> {
 
   const [agg] = await db
     .select({
-      total: sql<number>`coalesce(sum(${transactions.valueCents}), 0)::int`,
+      total: cardBillTotalExpr,
     })
     .from(transactions)
     .where(
       and(
         eq(transactions.userId, user.id),
         eq(transactions.cardId, card.id),
-        eq(transactions.type, 'expense'),
         sql`${transactions.date} >= ${start}`,
         sql`${transactions.date} <= ${end}`,
       ),
@@ -275,7 +288,6 @@ export async function getCardBillSeries(
   const conditions = [
     eq(transactions.userId, user.id),
     eq(transactions.cardId, card.id),
-    eq(transactions.type, 'expense'),
     sql`${transactions.date} >= ${earliestStart}`,
     sql`${transactions.date} <= ${latestEnd}`,
   ]
@@ -291,6 +303,7 @@ export async function getCardBillSeries(
   const rows = await db
     .select({
       date: transactions.date,
+      type: transactions.type,
       valueCents: transactions.valueCents,
     })
     .from(transactions)
@@ -299,7 +312,7 @@ export async function getCardBillSeries(
   const totalsByBill = new Map<string, number>()
   for (const row of rows) {
     const bill = getBillMonthForDate(card.closingDay, String(row.date))
-    totalsByBill.set(bill, (totalsByBill.get(bill) ?? 0) + row.valueCents)
+    totalsByBill.set(bill, (totalsByBill.get(bill) ?? 0) + signedBillCents(row.type, row.valueCents))
   }
 
   return windows.map((window) => ({
