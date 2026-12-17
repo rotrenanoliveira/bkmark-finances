@@ -1,6 +1,6 @@
 'use client'
 
-import { RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react'
+import { Download, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useQueryStates } from 'nuqs'
 import { useEffect, useMemo, useState, useTransition } from 'react'
 import { type ComboboxOption, MultiCombobox, SingleCombobox } from '@/components/ui/combobox'
@@ -108,6 +108,8 @@ export function TransactionsFilterBar({
   onSelectedCategoryIdsChange,
   selectedCardIds,
   onSelectedCardIdsChange,
+  onExportCsv,
+  isExporting = false,
 }: {
   categories: CategoryListItem[]
   cards: CardListItem[]
@@ -116,6 +118,8 @@ export function TransactionsFilterBar({
   onSelectedCategoryIdsChange: (ids: string[]) => void
   selectedCardIds: string[]
   onSelectedCardIdsChange: (ids: string[]) => void
+  onExportCsv?: () => void
+  isExporting?: boolean
 }) {
   const [isPending, startTransition] = useTransition()
   const [params, setParams] = useQueryStates(transactionsParsers, {
@@ -316,6 +320,17 @@ export function TransactionsFilterBar({
             >
               <RotateCcw size={13} />
               Clear
+            </button>
+          )}
+          {onExportCsv && (
+            <button
+              type="button"
+              onClick={onExportCsv}
+              disabled={isExporting}
+              className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-60"
+            >
+              <Download size={13} />
+              {isExporting ? 'Exporting…' : 'Export CSV'}
             </button>
           )}
         </div>

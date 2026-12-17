@@ -7,6 +7,7 @@ import {
   Calendar,
   Check,
   CreditCard,
+  Download,
   Pencil,
   Plus,
   ReceiptText,
@@ -27,10 +28,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   createTransaction,
   deleteTransaction,
+  exportCardTransactionsCsv,
   type FilteredCardDetailResult,
   getFilteredCardDetail,
   updateTransaction,
 } from '@/lib/actions/transactions'
+import { downloadTextFile } from '@/lib/csv/download'
 import { cardDetailParsers, monthToPeriodKey } from '@/lib/search-params'
 import type {
   CardBillSeriesPoint,
@@ -101,6 +104,29 @@ export function CardDetailClient({
   const [selected, setSelected] = useState<Transaction | null>(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [isExporting, setIsExporting] = useState(false)
+
+  async function handleExportCsv() {
+    setIsExporting(true)
+    setError('')
+    try {
+      const result = await exportCardTransactionsCsv({
+        cardId: card.id,
+        bill: activeBill,
+        search: search || undefined,
+        categoryIds: selectedCategoryIds.length ? selectedCategoryIds : undefined,
+      })
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      downloadTextFile(result.data.filename, result.data.csv)
+    } catch {
+      setError('Failed to export CSV')
+    } finally {
+      setIsExporting(false)
+    }
+  }
 
   useEffect(() => {
     setSearchInput(params.q)
@@ -170,11 +196,8 @@ export function CardDetailClient({
     : 'All bills'
 
   const billTotal = activeSummary.expenses - activeSummary.income
-  const previousBillTotal = activePreviousSummary
-    ? activePreviousSummary.expenses - activePreviousSummary.income
-    : null
-  const expenseChange =
-    previousBillTotal !== null ? computePercentChange(billTotal, previousBillTotal) : null
+  const previousBillTotal = activePreviousSummary ? activePreviousSummary.expenses - activePreviousSummary.income : null
+  const expenseChange = previousBillTotal !== null ? computePercentChange(billTotal, previousBillTotal) : null
 
   const { averageBill, activeBillsCount } = useMemo(() => {
     const nonZero = activeBillSeries.filter((point) => point.total > 0)
@@ -497,6 +520,15 @@ export function CardDetailClient({
                   Clear
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => void handleExportCsv()}
+                disabled={isExporting}
+                className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-60"
+              >
+                <Download size={13} />
+                {isExporting ? 'Exporting…' : 'Export CSV'}
+              </button>
             </div>
           </div>
 

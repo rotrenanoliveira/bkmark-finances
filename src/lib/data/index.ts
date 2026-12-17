@@ -23,6 +23,7 @@ export {
   getUpcomingCardBills,
 } from '@/lib/data/cards'
 export { getCategories } from '@/lib/data/categories'
+export type { TransactionsExportResult } from '@/lib/data/transactions'
 export {
   getCategoryReport,
   getExpensesByCategory,
@@ -32,6 +33,7 @@ export {
   getTransactionCount,
   getTransactionDateBounds,
   getTransactions,
+  listTransactionsForExport,
 } from '@/lib/data/transactions'
 export {
   getActiveVaultCount,
