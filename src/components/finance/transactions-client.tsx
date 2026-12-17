@@ -12,10 +12,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
   createTransaction,
   deleteTransaction,
+  exportTransactionsCsv,
   type FilteredTransactionsResult,
   getFilteredTransactions,
   updateTransaction,
 } from '@/lib/actions/transactions'
+import { downloadTextFile } from '@/lib/csv/download'
 import { transactionsParsers } from '@/lib/search-params'
 import type {
   CardListItem,
@@ -74,8 +76,33 @@ export function TransactionsClient({
   const [selected, setSelected] = useState<Transaction | null>(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [isExporting, setIsExporting] = useState(false)
 
   const hasLocalFilters = selectedCategoryIds.length > 0 || selectedCardIds.length > 0
+
+  async function handleExportCsv() {
+    setIsExporting(true)
+    setError('')
+    try {
+      const result = await exportTransactionsCsv({
+        year: urlFilters.year,
+        month: urlFilters.month,
+        type: urlFilters.type,
+        search: urlFilters.search,
+        categoryIds: selectedCategoryIds.length ? selectedCategoryIds : undefined,
+        cardIds: selectedCardIds.length ? selectedCardIds : undefined,
+      })
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      downloadTextFile(result.data.filename, result.data.csv)
+    } catch {
+      setError('Failed to export CSV')
+    } finally {
+      setIsExporting(false)
+    }
+  }
 
   const fetchFiltered = useCallback(
     async (categoryIds: string[], cardIds: string[], targetPage: number) => {
@@ -282,6 +309,8 @@ export function TransactionsClient({
           onSelectedCategoryIdsChange={setSelectedCategoryIds}
           selectedCardIds={selectedCardIds}
           onSelectedCardIdsChange={setSelectedCardIds}
+          onExportCsv={() => void handleExportCsv()}
+          isExporting={isExporting}
         />
 
         {activeTransactions.length === 0 ? (
