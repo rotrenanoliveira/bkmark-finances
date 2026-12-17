@@ -22,6 +22,7 @@ import {
   getVaultById,
   getVaults,
   getVaultTransactions,
+  listTransactionsForExport,
 } from '@/lib/data'
 import type {
   CardBillSeriesPoint,
@@ -38,6 +39,7 @@ export const financeService = {
   countTransactions: () => getTransactionCount(),
   transactionDateBounds: (): Promise<TransactionDateBounds> => getTransactionDateBounds(),
   listTransactions: (filters?: TransactionFilters) => getTransactions(filters),
+  listTransactionsForExport: (filters?: TransactionFilters) => listTransactionsForExport(filters),
   listCategories: () => getCategories(),
   listCards: () => getCards(),
   getCard: (id: string) => getCardById(id),

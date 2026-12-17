@@ -106,6 +106,54 @@ function normalizeBound(value: string | null | undefined): string | null {
   return match?.[1] ?? null
 }
 
+const EXPORT_MAX_ROWS = 10_000
+
+type TransactionRow = {
+  id: string
+  date: string | Date
+  periodKey: string
+  description: string
+  valueCents: number
+  type: 'income' | 'expense'
+  categoryId: string
+  categoryName: string
+  categoryColor: string
+  cardId: string | null
+  cardName: string | null
+}
+
+function mapTransactionRows(rows: TransactionRow[]): Transaction[] {
+  return rows.map((row) => ({
+    id: row.id,
+    date: String(row.date),
+    periodKey: row.periodKey,
+    description: row.description,
+    value: fromCents(row.valueCents),
+    type: row.type,
+    category: row.categoryName,
+    categoryColor: row.categoryColor,
+    categoryId: row.categoryId,
+    payment: row.cardName ?? 'Account',
+    cardId: row.cardId,
+  }))
+}
+
+function transactionSelect() {
+  return {
+    id: transactions.id,
+    date: transactions.date,
+    periodKey: transactions.periodKey,
+    description: transactions.description,
+    valueCents: transactions.valueCents,
+    type: transactions.type,
+    categoryId: transactions.categoryId,
+    categoryName: categories.name,
+    categoryColor: categories.color,
+    cardId: transactions.cardId,
+    cardName: cards.description,
+  }
+}
+
 export async function getTransactions(
   filters: TransactionFilters = {},
 ): Promise<{ items: Transaction[]; total: number }> {
@@ -119,19 +167,7 @@ export async function getTransactions(
   const [totalRow] = await db.select({ total: count() }).from(transactions).where(where)
 
   const rows = await db
-    .select({
-      id: transactions.id,
-      date: transactions.date,
-      periodKey: transactions.periodKey,
-      description: transactions.description,
-      valueCents: transactions.valueCents,
-      type: transactions.type,
-      categoryId: transactions.categoryId,
-      categoryName: categories.name,
-      categoryColor: categories.color,
-      cardId: transactions.cardId,
-      cardName: cards.description,
-    })
+    .select(transactionSelect())
     .from(transactions)
     .innerJoin(categories, eq(transactions.categoryId, categories.id))
     .leftJoin(cards, eq(transactions.cardId, cards.id))
@@ -142,19 +178,42 @@ export async function getTransactions(
 
   return {
     total: totalRow?.total ?? 0,
-    items: rows.map((row) => ({
-      id: row.id,
-      date: String(row.date),
-      periodKey: row.periodKey,
-      description: row.description,
-      value: fromCents(row.valueCents),
-      type: row.type,
-      category: row.categoryName,
-      categoryColor: row.categoryColor,
-      categoryId: row.categoryId,
-      payment: row.cardName ?? 'Account',
-      cardId: row.cardId,
-    })),
+    items: mapTransactionRows(rows),
+  }
+}
+
+export type TransactionsExportResult =
+  | { ok: true; items: Transaction[]; total: number }
+  | { ok: false; error: string; total: number }
+
+/** Full filtered set for CSV export — no pagination. Caps at 10k rows. */
+export async function listTransactionsForExport(filters: TransactionFilters = {}): Promise<TransactionsExportResult> {
+  const user = await requireUser()
+  const where = and(...buildTransactionConditions(user.id, filters))
+
+  const [totalRow] = await db.select({ total: count() }).from(transactions).where(where)
+  const total = totalRow?.total ?? 0
+
+  if (total > EXPORT_MAX_ROWS) {
+    return {
+      ok: false,
+      error: `Too many transactions to export (${total}). Narrow your filters and try again.`,
+      total,
+    }
+  }
+
+  const rows = await db
+    .select(transactionSelect())
+    .from(transactions)
+    .innerJoin(categories, eq(transactions.categoryId, categories.id))
+    .leftJoin(cards, eq(transactions.cardId, cards.id))
+    .where(where)
+    .orderBy(desc(transactions.date), desc(transactions.createdAt))
+
+  return {
+    ok: true,
+    items: mapTransactionRows(rows),
+    total,
   }
 }
 
