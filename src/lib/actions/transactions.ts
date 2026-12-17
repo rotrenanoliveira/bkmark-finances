@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { cards, categories, db, transactions } from '@/db'
 import { requireUser } from '@/lib/auth/session'
+import { exportFilename, transactionsToCsv } from '@/lib/csv/transactions-csv'
 import { getBillWindowForMonth, getCurrentBillMonth } from '@/lib/data'
 import { toCents } from '@/lib/money'
 import { previousMonth, resolveCardBill } from '@/lib/search-params'
@@ -175,6 +176,32 @@ export async function getFilteredTransactions(input: unknown): Promise<ActionRes
   })
 }
 
+const exportTransactionsInputSchema = filteredTransactionsInputSchema.omit({ page: true, pageSize: true })
+
+export async function exportTransactionsCsv(
+  input: unknown,
+): Promise<ActionResult<{ csv: string; filename: string }>> {
+  const parsed = parseOrFail(exportTransactionsInputSchema, input)
+  if (!parsed.success) return fail(parsed.error)
+
+  const filters: TransactionFilters = {
+    year: parsed.data.year || undefined,
+    month: parsed.data.month || undefined,
+    type: parsed.data.type,
+    categoryIds: parsed.data.categoryIds?.length ? parsed.data.categoryIds : undefined,
+    cardIds: parsed.data.cardIds?.length ? parsed.data.cardIds : undefined,
+    search: parsed.data.search || undefined,
+  }
+
+  const result = await financeService.listTransactionsForExport(filters)
+  if (!result.ok) return fail(result.error)
+
+  return ok({
+    csv: transactionsToCsv(result.items),
+    filename: exportFilename('transactions'),
+  })
+}
+
 const filteredCardDetailInputSchema = z.object({
   cardId: uuidSchema,
   bill: z.string().optional(),
@@ -183,6 +210,38 @@ const filteredCardDetailInputSchema = z.object({
   page: z.number().int().min(1).optional(),
   pageSize: z.number().int().min(1).max(100).optional(),
 })
+
+const exportCardTransactionsInputSchema = filteredCardDetailInputSchema.omit({ page: true, pageSize: true })
+
+export async function exportCardTransactionsCsv(
+  input: unknown,
+): Promise<ActionResult<{ csv: string; filename: string }>> {
+  const parsed = parseOrFail(exportCardTransactionsInputSchema, input)
+  if (!parsed.success) return fail(parsed.error)
+
+  const card = await financeService.getCard(parsed.data.cardId)
+  if (!card) return fail('Card not found')
+
+  const currentBill = getCurrentBillMonth(card.closing, card.due)
+  const activeBill = resolveCardBill(parsed.data.bill, currentBill)
+  const billWindow = activeBill !== 'all' ? getBillWindowForMonth(card.closing, card.due, activeBill) : null
+
+  const filters: TransactionFilters = {
+    cardId: card.id,
+    fromDate: billWindow?.startDate,
+    toDate: billWindow?.endDate,
+    categoryIds: parsed.data.categoryIds?.length ? parsed.data.categoryIds : undefined,
+    search: parsed.data.search || undefined,
+  }
+
+  const result = await financeService.listTransactionsForExport(filters)
+  if (!result.ok) return fail(result.error)
+
+  return ok({
+    csv: transactionsToCsv(result.items),
+    filename: exportFilename(`card-${card.name}`),
+  })
+}
 
 export type FilteredCardDetailResult = {
   items: Transaction[]
